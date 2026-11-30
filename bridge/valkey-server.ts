@@ -230,9 +230,9 @@ export class ValkeyServer {
   }
 
   /** Boot the wasm instance and start listening. Resolves once the server is live. */
-  async start(): Promise<this> {
+  async start(wasiOverrides: ConstructorParameters<typeof WASI>[0]): Promise<this> {
     const bytes = fs.readFileSync(this.wasmPath);
-    const wasi = new WASI({ version: 'preview1', args: ['valkey-server'], env: {}, preopens: {} });
+    const wasi = new WASI({ version: 'preview1', args: ['valkey-server'], env: {}, preopens: {}, ...wasiOverrides });
     const module = await WebAssembly.compile(bytes);
     const imports: WebAssembly.Imports = {
       wasi_snapshot_preview1: wasi.wasiImport as unknown as WebAssembly.ModuleImports,
@@ -241,7 +241,7 @@ export class ValkeyServer {
       // throws the `__c_longjmp` exception tag, which — as in Emscripten — is an
       // imported tag the host provides. It carries one i32 (a pointer to the
       // longjmp args in wasm linear memory).
-      env: { __c_longjmp: new WebAssembly.Tag({ parameters: ['i32'] }) } as unknown as WebAssembly.ModuleImports,
+      env: { __c_longjmp: new WebAssembly.Tag({ parameters: ['i32'] }), } as unknown as WebAssembly.ModuleImports,
     };
     this.instance = (await WebAssembly.instantiate(module, imports)) as WebAssembly.Instance & {
       exports: ValkeyExports;
